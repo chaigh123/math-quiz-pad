@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>数学知识导图-全平台通用版</title>
+    <style>
+        :root {
+            --bg-color: #f4f7f9;
+            --color-column2: #444;    
+            --color-sub1: #007bff;     
+            --color-sub2: #28a745;     
+            --color-sub3: #6f42c1;     
+            --color-bottom: #dc3545;   
+        }
+
+        body {
+            font-family: "Microsoft YaHei", sans-serif;
+            background-color: var(--bg-color);
+            display: flex; flex-direction: column; align-items: center;
+            padding: 10px; margin: 0; touch-action: none; /* 防止浏览器默认手势干扰 */
+        }
+
+        #ai-status {
+            width: 95%; max-width: 850px; background: white; padding: 12px;
+            border-radius: 50px; margin-bottom: 10px;
+            display: flex; align-items: center; box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border: 1px solid #ddd;
+        }
+
+        .container { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; width: 100%; position: relative; }
+
+        #canvas {
+            position: relative; width: 850px; height: 680px;
+            background: white; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08); border: 1px solid #ddd;
+            overflow: hidden;
+        }
+
+        .fixed-box {
+            position: absolute; width: 140px; height: 50px;
+            border: 2px solid #333; background: #fff;
+            font-weight: bold; display: flex; align-items: center; justify-content: center;
+            border-radius: 8px; box-sizing: border-box; font-size: 14px;
+        }
+
+        .slot {
+            position: absolute; border: 1px dashed #bbb;
+            background: rgba(0,0,0,0.02);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 4; border-radius: 6px; padding: 0 10px; box-sizing: border-box;
+        }
+        
+        .slot.has-card { border: 2px solid #333; background: #fff; }
+
+        .card {
+            padding: 8px 12px; background: #fff; cursor: move;
+            font-size: 14px; font-weight: bold; border-radius: 6px;
+            border: 2.5px solid; display: flex; align-items: center; justify-content: center;
+            box-sizing: border-box; text-align: center;
+            user-select: none; touch-action: none;
+            z-index: 10;
+        }
+
+        /* 移动端拖拽时的阴影反馈 */
+        .card.dragging { opacity: 0.8; transform: scale(1.1); box-shadow: 0 10px 20px rgba(0,0,0,0.2); z-index: 1000; }
+
+        .c-mid { border-color: var(--color-column2); color: var(--color-column2) !important; }
+        .c-sub1 { border-color: var(--color-sub1); color: var(--color-sub1) !important; }
+        .c-sub2 { border-color: var(--color-sub2); color: var(--color-sub2) !important; }
+        .c-sub3 { border-color: var(--color-sub3); color: var(--color-sub3) !important; }
+        .c-bottom { border-color: var(--color-bottom); color: var(--color-bottom) !important; }
+
+        .slot .card {
+            border: none !important; background: transparent !important;
+            width: 100%; height: 100%; padding: 0;
+        }
+
+        #card-pool {
+            width: 250px; background: #fff; padding: 15px;
+            border-radius: 12px; border: 1px solid #ddd;
+            display: flex; flex-direction: column; gap: 10px;
+            min-height: 200px;
+        }
+
+        #result-modal {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            width: 300px; padding: 30px; border-radius: 20px;
+            display: none; flex-direction: column; align-items: center;
+            z-index: 2000; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+            animation: modalPop 0.3s ease-out;
+        }
+
+        .modal-success { background: linear-gradient(135deg, #fff9e6, #ffeb99); border: 3px solid #ffd700; }
+        .modal-fail { background: linear-gradient(135deg, #f0f4ff, #d9e2ff); border: 3px solid #4a90e2; }
+
+        .lines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+        .btn-group { margin: 20px 0; display: flex; gap: 15px; }
+        .btn-main { padding: 12px 30px; cursor: pointer; border: none; border-radius: 30px; font-weight: bold; background: #28a745; color: white; }
+
+        @keyframes modalPop { from { transform: translate(-50%, -60%); opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <div id="ai-status">
+        <span style="font-size:24px; margin:0 15px;">👩‍🏫</span>
+        <div id="ai-message">平板电脑也可以拖拽啦！试试看！</div>
+    </div>
+
+    <div class="container">
+        <div id="canvas">
+            <svg class="lines">
+                <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#333" /></marker></defs>
+                <line x1="100" y1="100" x2="100" y2="240" stroke="#333" stroke-width="2" marker-end="url(#arrow)" />
+                <line x1="100" y1="300" x2="100" y2="440" stroke="#333" stroke-width="2" marker-end="url(#arrow)" />
+                <path d="M 170 275 L 230 275 M 230 110 L 230 460 M 230 110 L 270 110 M 230 275 L 270 275 M 230 460 L 270 460" fill="none" stroke="#333" stroke-width="2" />
+                <path d="M 430 110 L 460 110 M 460 55 L 460 165 M 460 55 L 490 55 M 460 110 L 490 110 M 460 165 L 490 165" fill="none" stroke="#333" stroke-width="2" />
+                <path d="M 430 275 L 460 275 M 460 220 L 460 330 M 460 220 L 490 220 M 460 275 L 490 275 M 460 330 L 490 330" fill="none" stroke="#333" stroke-width="2" />
+                <path d="M 430 460 L 460 460 M 460 420 L 460 500 M 460 420 L 490 420 M 460 500 L 490 500" fill="none" stroke="#333" stroke-width="2" />
+            </svg>
+
+            <div class="fixed-box" style="top: 50px; left: 30px;">丰富的问题情境</div>
+            <div class="fixed-box" style="top: 250px; left: 30px;">二元一次方程组</div>
+            <div class="fixed-box" style="top: 450px; left: 30px;">三元一次方程组</div>
+
+            <div class="slot" style="top: 85px; left: 275px; width: 155px; height: 50px;" data-ans="二元一次方程（组）的认识"></div>
+            <div class="slot" style="top: 250px; left: 275px; width: 155px; height: 50px;" data-ans="二元一次方程（组）的求解"></div>
+            <div class="slot" style="top: 435px; left: 275px; width: 155px; height: 50px;" data-ans="二元一次方程（组）的应用"></div>
+
+            <div class="slot" style="top: 35px; left: 495px; width: 230px; height: 45px;" data-ans="二元一次方程的定义"></div>
+            <div class="slot" style="top: 90px; left: 495px; width: 230px; height: 45px;" data-ans="二元一次方程组的定义"></div>
+            <div class="slot" style="top: 145px; left: 495px; width: 230px; height: 45px;" data-ans="二元一次方程的解"></div>
+            <div class="slot" style="top: 200px; left: 495px; width: 230px; height: 45px;" data-ans="代入消元法"></div>
+            <div class="slot" style="top: 255px; left: 495px; width: 230px; height: 45px;" data-ans="加减消元法"></div>
+            <div class="slot" style="top: 310px; left: 495px; width: 230px; height: 45px;" data-ans="图象法（与一次函数的联系）"></div>
+            <div class="slot" style="top: 400px; left: 495px; width: 230px; height: 45px;" data-ans="简单问题中的数量关系"></div>
+            <div class="slot" style="top: 480px; left: 495px; width: 230px; height: 45px;" data-ans="复杂问题中的数量关系"></div>
+
+            <div class="slot" style="top: 560px; left: 225px; width: 260px; height: 55px; border-style: dotted;" data-ans="“审、设、列、解、验、答”"></div>
+
+            <div id="result-modal">
+                <div style="font-size: 60px; margin-bottom: 10px;" id="modal-img">👩‍🏫</div>
+                <div style="font-size: 18px; font-weight: bold;" id="modal-title"></div>
+                <button onclick="closeModal()" style="margin-top:15px; padding:5px 20px;">关闭</button>
+            </div>
+        </div>
+
+        <div id="card-pool"></div>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-main" onclick="checkResult()">提交结果</button>
+        <button onclick="window.location.reload()">重置</button>
+    </div>
+
+    <script>
+        const cardData = [
+            { text: "二元一次方程（组）的认识", cls: "c-mid" },
+            { text: "二元一次方程（组）的求解", cls: "c-mid" },
+            { text: "二元一次方程（组）的应用", cls: "c-mid" },
+            { text: "二元一次方程的定义", cls: "c-sub1" },
+            { text: "二元一次方程组的定义", cls: "c-sub1" },
+            { text: "二元一次方程的解", cls: "c-sub1" },
+            { text: "代入消元法", cls: "c-sub2" },
+            { text: "加减消元法", cls: "c-sub2" },
+            { text: "图象法（与一次函数的联系）", cls: "c-sub2" },
+            { text: "简单问题中的数量关系", cls: "c-sub3" },
+            { text: "复杂问题中的数量关系", cls: "c-sub3" },
+            { text: "“审、设、列、解、验、答”", cls: "c-bottom" }
+        ];
+
+        const pool = document.getElementById('card-pool');
+        const canvas = document.getElementById('canvas');
+        const slots = document.querySelectorAll('.slot');
+        let activeCard = null;
+        let startX, startY, initialX, initialY;
+
+        // 初始化卡片并绑定事件
+        function init() {
+            cardData.forEach((item, i) => {
+                const card = document.createElement('div');
+                card.className = `card ${item.cls}`;
+                card.textContent = item.text;
+                card.id = 'card-' + i;
+                
+                // 鼠标事件 (PC)
+                card.draggable = true;
+                card.addEventListener('dragstart', e => e.dataTransfer.setData('text', card.id));
+
+                // 触摸事件 (平板)
+                card.addEventListener('touchstart', handleTouchStart, {passive: false});
+                card.addEventListener('touchmove', handleTouchMove, {passive: false});
+                card.addEventListener('touchend', handleTouchEnd, {passive: false});
+
+                pool.appendChild(card);
+            });
+        }
+
+        // 处理触摸开始
+        function handleTouchStart(e) {
+            e.preventDefault();
+            activeCard = e.target;
+            const touch = e.touches[0];
+            const rect = activeCard.getBoundingClientRect();
+            
+            startX = touch.clientX;
+            startY = touch.clientY;
+            initialX = rect.left;
+            initialY = rect.top;
+
+            activeCard.classList.add('dragging');
+            // 将卡片临时移动到 body 下，防止被父元素遮挡
+            document.body.appendChild(activeCard);
+            activeCard.style.position = 'fixed';
+            activeCard.style.left = initialX + 'px';
+            activeCard.style.top = initialY + 'px';
+            activeCard.style.width = rect.width + 'px';
+        }
+
+        // 处理触摸移动
+        function handleTouchMove(e) {
+            if (!activeCard) return;
+            const touch = e.touches[0];
+            const dx = touch.clientX - startX;
+            const dy = touch.clientY - startY;
+
+            activeCard.style.left = (initialX + dx) + 'px';
+            activeCard.style.top = (initialY + dy) + 'px';
+        }
+
+        // 处理触摸结束
+        function handleTouchEnd(e) {
+            if (!activeCard) return;
+            activeCard.classList.remove('dragging');
+            
+            const rect = activeCard.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            let targetSlot = null;
+            slots.forEach(slot => {
+                const sRect = slot.getBoundingClientRect();
+                if (centerX > sRect.left && centerX < sRect.right &&
+                    centerY > sRect.top && centerY < sRect.bottom) {
+                    targetSlot = slot;
+                }
+            });
+
+            if (targetSlot) {
+                if (targetSlot.children.length > 0) pool.appendChild(targetSlot.children[0]);
+                targetSlot.appendChild(activeCard);
+                activeCard.style.position = 'static';
+                activeCard.style.width = '100%';
+                targetSlot.classList.add('has-card');
+            } else {
+                pool.appendChild(activeCard);
+                activeCard.style.position = 'static';
+                activeCard.style.width = 'auto';
+            }
+            activeCard = null;
+        }
+
+        // PC 端的 Drop 逻辑保持
+        slots.forEach(slot => {
+            slot.addEventListener('dragover', e => e.preventDefault());
+            slot.addEventListener('drop', e => {
+                const id = e.dataTransfer.getData('text');
+                const card = document.getElementById(id);
+                if (slot.children.length > 0) pool.appendChild(slot.children[0]);
+                slot.appendChild(card);
+                slot.classList.add('has-card');
+            });
+        });
+
+        // 提交逻辑
+        function checkResult() {
+            let correct = 0;
+            let filled = 0;
+            slots.forEach(s => {
+                if(s.children.length > 0) {
+                    filled++;
+                    if(s.children[0].textContent === s.dataset.ans) correct++;
+                }
+            });
+            const modal = document.getElementById('result-modal');
+            modal.style.display = 'flex';
+            document.getElementById('modal-title').textContent = (correct === slots.length) ? "恭喜你本章内容掌握得非常好！" : "加油！再想一想吧！";
+            document.getElementById('modal-img').textContent = (correct === slots.length) ? "👩‍🏫✨" : "👩‍🏫💡";
+            modal.className = (correct === slots.length) ? "modal-success" : "modal-fail";
+        }
+
+        function closeModal() { document.getElementById('result-modal').style.display='none'; }
+        init();
+    </script>
+</body>
+</html>
